@@ -3,6 +3,10 @@
 Grep this file by task keywords; open only matching entries. Big multi-section captures → [snapshots/INDEX.md](../snapshots/INDEX.md).
 Format: `- [title](slug.md) — hook ≤120 chars (scope)` · newest first.
 
+- [WB AutoTest harness: gọi, số đo, probe, KNOWN](wb-autotest-harness.md) — bin/wb-autotest --request/--wait, observe từ PLAYING, PASS/FAIL, probe IWBProbe, WB2_P1 vào PLAYING sau ~16s (observe tính từ PLAYING) (QL_Tools/AGENT)
+
+- [WB6 P2: hướng ngang bị ngược do sidewaysAngle sai dấu](worldboss-wb6-p2-orientation.md) — sửa +90 không scale âm; kiểm nose, G4, cọc, laser theo log lần 2, nhãn D sang C chưa chốt (WB6)
+
 - [WB6: prefab _A + Node test từ scene MakeAll](worldboss-prefab-node-from-scene.md) — ref scene Fighter → null, null-safe LauncherShotE:63; Node test enemyPrefab trực tiếp, Test-WB index 3–5 (WB6)
 
 - [StepRotation quét nòng ±N° (WB2 P3 G5)](worldboss-steprotation-sweep.md) — ueReachMin/stopAtInitAfterMax/initLocal; rotate=None; waitFireRate cần Init; test qua Manager.LoadTestScene

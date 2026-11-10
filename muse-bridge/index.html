@@ -697,12 +697,12 @@ $("#actFilter").onchange=e=>{ACTF=e.target.value;renderActivity()};
 function armed(btn,label){if(btn.dataset.armed)return true;const old=btn.textContent;btn.dataset.armed="1";btn.textContent=label||"Bấm lần nữa để xoá";
   setTimeout(()=>{if(btn.isConnected&&btn.dataset.armed){delete btn.dataset.armed;btn.textContent=old}},4000);return false}
 
-let PLANS=[]; let PEXP=new Set(); // plan đang mở; mặc định mọi plan rút gọn
+let PLANS=[]; let QUEUE=[]; let PEXP=new Set(); // plan đang mở; mặc định mọi plan rút gọn
 const ST={todo:"chưa làm",doing:"đang làm",done:"xong",blocked:"vướng"};
 const PT={};            // pid -> terminal state
 let OPEN_T=new Set(); try{OPEN_T=new Set(JSON.parse(localStorage.getItem("mb_open_terms")||"[]"))}catch(e){}
 function saveOpen(){try{localStorage.setItem("mb_open_terms",JSON.stringify([...OPEN_T]))}catch(e){}}
-async function loadPlans(){try{PLANS=(await api("/api/plans")).plans}catch(e){return}renderPlans()}
+async function loadPlans(){try{const r=await api("/api/plans");PLANS=r.plans;QUEUE=r.queue||[]}catch(e){return}renderPlans()}
 
 function planHeadHtml(p){const n=p.tasks.length,d=p.tasks.filter(t=>t.status==="done").length;
   const mw=(p.muse_wait||[]), fmt=t=>t>=60?Math.floor(t/60)+"m"+String(Math.floor(t%60)).padStart(2,"0")+"s":Math.floor(t)+"s";
@@ -717,6 +717,7 @@ function planHeadHtml(p){const n=p.tasks.length,d=p.tasks.filter(t=>t.status==="
   let h=`<div class="row"><button class="ghost pcol" data-pc="${esc(p.id)}" title="Thu gọn / mở rộng" aria-label="Thu gọn / mở rộng"><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div style="flex:1;min-width:200px;cursor:pointer" data-pc="${esc(p.id)}"><h3>${esc(p.title)}</h3><div class="pid">${esc(p.id)} · ${d}/${n} task xong · <span title="${esc(p.project)}" style="${p.project_ok?"":"color:var(--bad)"}">${esc(p.project.split("/").pop())}${p.project_ok?"":" (không tìm thấy)"}</span></div></div>${tl}
     ${p.has_session&&!(p.term&&p.term.alive)&&p.tasks.some(t=>t.status!=="done")?`<button class="primary" data-resume="${esc(p.id)}" title="Mở lại đúng phiên Claude trước (giữ ngữ cảnh)">Tiếp tục</button>`:""}
     <button class="${(p.has_session&&p.tasks.some(t=>t.status!=="done"))||(n&&d===n)?"":"primary"}" data-run="${esc(p.id)}" ${(p.term&&p.term.alive)||(n&&d===n)?"disabled":""} title="${n&&d===n?"Plan đã xong hết":"Phiên Claude mới; task đã xong vẫn được bỏ qua"}">Chạy plan</button>
+    ${n&&d===n?"":(()=>{const qi=QUEUE.indexOf(p.id);return qi<0?`<button data-q="${esc(p.id)}" data-qon="1" title="Xếp vào hàng đợi: plan đang chạy xong thì app tự chạy plan này">＋ Hàng đợi</button>`:`<button data-q="${esc(p.id)}" data-qon="0" title="Bỏ khỏi hàng đợi">Hàng đợi #${qi+1} ✕</button>`})()}
     <button data-tt="${esc(p.id)}" ${p.term?"":"disabled"}>Terminal ${open?"▾":"▸"}</button>
     <button data-runx="${esc(p.id)}" title="Mở bằng Terminal của macOS">↗</button>
     <button class="danger" data-del="${esc(p.id)}">Xoá</button></div>
@@ -765,7 +766,8 @@ function togglePlanTerm(pid,force){if(force===true||(!OPEN_T.has(pid)&&force!==f
 
 document.addEventListener("click",e=>{
   const et=e.target.closest("[data-endterm]"); if(et){et.disabled=true;act(()=>api("/api/term/"+et.dataset.endterm+"/kill",{}),"Đã đóng phiên Claude").then(loadPlans);return}
-  const pc=e.target.closest("[data-pc]"); if(pc&&!e.target.closest("[data-run],[data-resume],[data-del],[data-tt],[data-runx]")){const id=pc.dataset.pc;PEXP.has(id)?PEXP.delete(id):PEXP.add(id);
+  const qb=e.target.closest("[data-q]"); if(qb){qb.disabled=true;api("/api/plan/"+qb.dataset.q+"/queue",{on:qb.dataset.qon==="1"}).then(r=>{QUEUE=r.queue||[];toast(qb.dataset.qon==="1"?"Đã xếp vào hàng đợi":"Đã bỏ khỏi hàng đợi");const c=document.querySelector(`.plan[data-pid="${CSS.escape(qb.dataset.q)}"] .ph`);if(c)c.innerHTML="";return loadPlans()}).catch(er=>{qb.disabled=false;toast("Lỗi: "+er.message)});return}
+  const pc=e.target.closest("[data-pc]"); if(pc&&!e.target.closest("[data-run],[data-q],[data-resume],[data-del],[data-tt],[data-runx]")){const id=pc.dataset.pc;PEXP.has(id)?PEXP.delete(id):PEXP.add(id);
     document.querySelectorAll(".plan").forEach(c=>{if(c.dataset.pid===id)c.classList.toggle("collapsed",!PEXP.has(id))});return}
   const pa=e.target.closest("[data-pall]"); if(pa){const all=pa.dataset.pall==="1";PEXP=all?new Set():new Set(PLANS.map(p=>p.id));
     document.querySelectorAll(".plan").forEach(c=>c.classList.toggle("collapsed",!PEXP.has(c.dataset.pid)));return}

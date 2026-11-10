@@ -46,6 +46,9 @@ DEFAULT_CONFIG = {
     "subagent_cache_1h": True,
     "plan_autonomous": True,
     "idle_alert_seconds": 30,
+    # Hàng đợi plan: plan đang chạy xong (mọi task done/blocked, terminal im queue_idle_seconds) → tự chạy plan kế
+    "plan_queue": True,
+    "queue_idle_seconds": 45,
     "claude_timeout_seconds": 900,
     "claude_workdir": "~/wkspaces/WB",
     "trash_days": 3,
@@ -1380,6 +1383,106 @@ def idle_watch_loop():
                 log_event(t["plan"], "needs_human", "Terminal dừng chờ xác nhận/trả lời", by="app")
 
 
+# ---------------------------------------------------------------- hàng đợi plan
+def _queue_path():
+    return os.path.join(HERE, ".agent", "queue.json")
+
+
+def queue_get():
+    try:
+        with open(_queue_path(), encoding="utf-8") as fh:
+            q = json.load(fh).get("plans", [])
+    except Exception:  # noqa: BLE001
+        q = []
+    return [x for x in q if isinstance(x, str) and PLAN_ID_RE.match(x)]
+
+
+def queue_set(ids):
+    ids = [x for x in dict.fromkeys(ids) if isinstance(x, str) and PLAN_ID_RE.match(x)]
+    path = _queue_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump({"plans": ids}, fh, ensure_ascii=False, indent=1)
+    os.replace(path + ".tmp", path)
+    return ids
+
+
+def _plan_settled(p):
+    """Không còn task todo/doing — mọi task done hoặc blocked (blocked = chờ Linh trả lời gộp cuối)."""
+    return bool(p["tasks"]) and all(t["status"] in ("done", "blocked") for t in p["tasks"])
+
+
+def queue_tick():
+    """Một lượt: nếu không còn plan nào đang chạy dở thì chạy plan kế trong hàng đợi. Trả về plan id đã chạy hoặc None."""
+    q = queue_get()
+    if not q:
+        return None
+    lim = max(10, int(CFG.get("queue_idle_seconds", 45)))
+    for t in list(TERMS.values()):
+        if not t.get("alive") or not t.get("plan"):
+            continue
+        p = parse_plan(t["plan"])
+        idle = time.time() - t.get("last_out", time.time())
+        if not _plan_settled(p) or idle < lim or [w for w in waiting_list() if w.get("plan") == t["plan"]]:
+            return None  # còn plan đang chạy / Claude chưa viết xong báo cáo cuối
+    nxt = None
+    while q:
+        pid = q.pop(0)
+        try:
+            p = parse_plan(pid)
+        except Exception:  # noqa: BLE001
+            continue
+        if p["tasks"] and all(t["status"] == "done" for t in p["tasks"]):
+            continue
+        if not p["project_ok"]:
+            with LOCK:
+                log_event(pid, "plan_queue", "Hàng đợi: bỏ qua — không thấy thư mục project", by="app")
+            continue
+        nxt = p
+        break
+    queue_set(q)
+    if not nxt:
+        return None
+    blocked = []
+    for t in list(TERMS.values()):
+        if t.get("alive") and t.get("plan"):
+            try:
+                tasks = parse_plan(t["plan"])["tasks"]
+            except Exception:  # noqa: BLE001
+                continue
+            if all(x["status"] == "done" for x in tasks):
+                term_kill(t["id"])  # plan xong hết → đóng phiên cho gọn; plan có blocked thì giữ phiên để Linh trả lời
+            else:
+                blocked.append(t["plan"])
+    resume = nxt["has_session"] and any(t["status"] != "todo" for t in nxt["tasks"])
+    run_plan_embedded(nxt["id"], resume=resume)
+    note = "Hàng đợi: tự chạy plan kế (còn %d trong hàng)" % len(q)
+    if blocked:
+        note += "; plan chờ anh trả lời: " + ", ".join(blocked)
+    with LOCK:
+        log_event(nxt["id"], "plan_queue", note, by="app")
+        save_state()
+    msg = "Tự chạy plan: " + (nxt.get("title") or nxt["id"])
+    run(["osascript", "-e", 'display notification %s with title "Musude" sound name "Glass"' % applescript_str(msg[:180])], timeout=10)
+    return nxt["id"]
+
+
+def queue_loop():
+    while True:
+        time.sleep(5)
+        if not CFG.get("plan_queue", True):
+            continue
+        try:
+            queue_tick()
+        except Exception as e:  # noqa: BLE001
+            try:
+                with LOCK:
+                    log_event("-", "plan_queue", "Hàng đợi lỗi: %s" % str(e)[:200], by="app")
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(60)
+
+
 def trash_loop():
     while True:
         try:
@@ -1539,7 +1642,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/trash":
             return self._send(200, {"items": trash_list(), "days": CFG.get("trash_days", 3)})
         if u.path == "/api/plans":
-            return self._send(200, {"plans": list_plans(), "dir": PLANS_DIR})
+            return self._send(200, {"plans": list_plans(), "dir": PLANS_DIR, "queue": queue_get()})
         if u.path == "/api/activity":
             limit = int((q.get("limit") or ["300"])[0])
             path = os.path.join(agent_dir(), "events.jsonl")
@@ -1652,6 +1755,14 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 delete_plan_task(m.group(1), m.group(2))
                 return self._send(200, {"ok": True})
+            if p == "/api/queue":
+                return self._send(200, {"queue": queue_set(b.get("plans") or [])})
+            m = re.fullmatch(r"/api/plan/([A-Za-z0-9_.-]+)/queue", p)
+            if m:
+                q = [x for x in queue_get() if x != m.group(1)]
+                if b.get("on", True):
+                    q.append(m.group(1))
+                return self._send(200, {"queue": queue_set(q)})
             m = re.fullmatch(r"/api/plan/([A-Za-z0-9_.-]+)/(run|delete)", p)
             if m:
                 if m.group(2) == "run":
@@ -1754,6 +1865,7 @@ def main():
     migrate_old_archives()
     threading.Thread(target=trash_loop, daemon=True).start()
     threading.Thread(target=idle_watch_loop, daemon=True).start()
+    threading.Thread(target=queue_loop, daemon=True).start()
     port = int(CFG.get("port", 8765))
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print("Musude: http://127.0.0.1:%d  (Ctrl+C để dừng)" % port)

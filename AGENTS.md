@@ -25,6 +25,12 @@ Reply in **Vietnamese** by default. Keep code, identifiers, APIs, file names, lo
 - Lỡ tạo đồ tạm trong project → dọn trước khi báo xong; báo cáo cuối có dòng "Đã dọn: …" (hoặc "Không tạo file tạm"). Rà `git status`/Plastic: file lạ ngoài phạm vi → xoá hoặc hỏi.
 - Xoá bị chặn → xin quyền xoá đúng thư mục một lần; Linh từ chối → nói rõ file nào còn lại, không đổi tên/giấu đi.
 
+## Thư mục PRIVATE của agent (BẮT BUỘC, mọi agent — Linh chốt 2026-10-30)
+- `~/wkspaces/WB/Assets/QL_Tools/AGENT/` (+ `AGENT.meta`) là đồ riêng của agent: bộ test WB AutoTest, probe, README. PRIVATE — KHÔNG add/checkin vào Plastic SCM, KHÔNG xoá khi dọn plan.
+- Giữ private bằng `ignore.conf` ở gốc WB (2 dòng `/Assets/QL_Tools/AGENT`, `/Assets/QL_Tools/AGENT.meta`; bản thân ignore.conf cũng private). Thiếu dòng → thêm lại, không sửa gì khác trong ignore.conf.
+- Tool/script dùng lâu dài cho agent trong project → đặt trong `AGENT/` này, không đặt chỗ khác trong `Assets/`. Không để code sản phẩm phụ thuộc vào file trong `AGENT/`.
+- Trước khi báo xong việc có đụng `AGENT/`: kiểm Plastic (`cm status` / Pending changes) không liệt kê gì trong `AGENT/`.
+
 ## Project entry points
 - **WB / World Boss / project "1941"** (`~/wkspaces/WB`): read `~/wkspaces/Brain/BR_WorldBoss/AGENT.md` FIRST — it is the map for the whole module. Follow its reading order (brief → library sections → design rows R… → Figma tiles). Do not scan WB code beyond what the brief/library points to; widen only when they don't cover the task, and say so.
 

@@ -7,7 +7,7 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLANS = os.path.join(HERE, "plans")
-MCP_PREFIX = ("mcp__unityMCP__", "mcp__remote-devices__unityMCP__")
+MCP_PREFIX = ("mcp__unityMCP__", "mcp__UnityMCP__", "mcp__remote-devices__unityMCP__")
 MANUAL = ("loi_lot_review", "loi_linh_phat_hien")
 REPORT = os.path.expanduser("~/AGENTS/Reports/WB/metrics.md")
 LOG_RULE_START = datetime(2026, 10, 23)

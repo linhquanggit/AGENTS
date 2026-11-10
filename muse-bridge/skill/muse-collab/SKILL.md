@@ -61,6 +61,9 @@ Task gửi Muse phải ghi: mục tiêu, file được phép tạo/sửa, file k
 - `visual`: chụp màn hình (`screencapture -x ~/AGENTS/muse-bridge/.agent/shots/<plan>-<tên>.png` hoặc vùng cụ thể) → đọc ảnh → đối chiếu; ghi đường dẫn vào `--log`. ⛔ KHÔNG lưu ảnh trong project (kể cả qua tool MCP lưu vào `Assets/Screenshots`) — chuyển ra ngay và xoá thư mục + `.meta` vừa tạo. Không giao Muse việc chụp lưu vào project.
 - `file`: tồn tại + định dạng + thông số.
 FAIL → `--bug` cho Muse kèm bằng chứng (log/ảnh); tối đa 3 lần cùng lỗi, sau đó tự sửa hoặc báo Linh.
+- **Fail-fast (Linh chốt 2026-10-30)**: Claude tự chạy/test mà TIMEOUT hoặc FAIL ngay lần đầu → KHÔNG chạy lại cùng cách, KHÔNG nới timeout để thử tiếp. Gom log + `file:line` → `--bug` cho Muse ngay (hoặc tự sửa nếu ≤10 dòng). "3 lần" ở trên là số vòng Muse sửa, không phải số lần Claude thử lại.
+- **Test WB dùng bộ cố định** `Assets/QL_Tools/AGENT/Editor/` (private, không vào Plastic; xem `AGENT/README.md`): chạy luồng thật + đo theo phase. Plan chỉ cần thêm 1 probe nhỏ cho số đo riêng, KHÔNG viết runner/script check mới mỗi plan, KHÔNG xoá bộ này khi dọn.
+- **Cỡ task giao Muse**: một lượt ≤ ~300 dòng code mới. To hơn → tách task (khung trước, đo/chi tiết sau) để không vượt 1 lần chờ 540s.
 
 ## Tránh giẫm chân
 - Một file chỉ một bên sửa tại một thời điểm. Đang chờ Muse thì Claude không đụng file đã giao Muse.

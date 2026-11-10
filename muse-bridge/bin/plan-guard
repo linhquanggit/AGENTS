@@ -14,7 +14,7 @@ import sys
 HOME = os.path.expanduser("~")
 SAFE = {"ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "file", "stat", "du", "pwd", "echo", "printf", "date",
         "which", "sort", "uniq", "cut", "tr", "diff", "jq", "basename", "dirname", "realpath", "sips", "screencapture",
-        "muse-ask", "gemini-ask", "unity-errors", "plan-guard", "true", "test", "["}
+        "muse-ask", "gemini-ask", "unity-errors", "plan-guard", "true", "test", "[", "mkdir"}
 GIT_READ = {"status", "diff", "log", "show", "blame", "rev-parse", "ls-files", "branch"}
 CLEAN_ROOTS = (os.path.join(HOME, ".claude", "logs") + os.sep,
                os.path.join(HOME, "AGENTS", "muse-bridge", ".agent", "shots") + os.sep)
