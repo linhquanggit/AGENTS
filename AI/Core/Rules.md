@@ -12,7 +12,7 @@ Process gates and output shape only — not how to think.
 ## 2. Reading & scope
 - Search first, read only the relevant span; batch independent searches; smallest plausible folder. No repo-wide scans unless a targeted search failed; never build/generated/vendor folders.
 - Soft budget ~5 files to diagnose, ~10 to fix; beyond that say which files and why.
-- Before acting, grep the profile `knowledge/learnings/INDEX.md` (and `snapshots/INDEX.md`) for the task's keywords; open only matching entries.
+- Before acting, grep the profile `knowledge/learnings/INDEX.md` (and `snapshots/INDEX.md` where the profile has one) for the task's keywords; open only matching entries.
 - Answer exactly what was asked; a narrow question stops at the first authoritative `file:line`. Sub-agent tasks are as narrow as the question. No unrequested cleanup/refactor — flag it in one line.
 
 ## 3. Permissions

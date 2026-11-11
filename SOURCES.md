@@ -11,7 +11,7 @@ https://github.com/multica-ai/andrej-karpathy-skills · Karpathy's critique of L
 - **Already covered (~85%, not re-added — would bloat hot-path):** simplicity/minimal-scope, match-existing-style, test-first, verification, clarify-when-unsure — all present via existing Rules/Conventions + `unity-test`/`unity-brainstorm`.
 - **Adopted (only the genuinely-new nuggets):**
   - Active push-back: surface tradeoff + alternative on a flawed/oversimplified request → `context/Rules.md` (Uncertainty).
-  - Dead code / orphaned deps: remove only deps your change orphaned; flag pre-existing dead code → `context/Rules.md` (Editing). Evals EVAL-CONV-15/16.
+  - Dead code / orphaned deps: remove only deps your change orphaned; flag pre-existing dead code → `context/Rules.md` (Editing).
 - **Skipped:** nothing new beyond the above — the rest overlapped existing rules.
 
 ## obra/superpowers — 2026-07
@@ -29,7 +29,7 @@ https://github.com/obra/superpowers · agentic software-development methodology 
 ## jahro-console/unity-agent-skills — 2026-07
 https://github.com/jahro-console/unity-agent-skills · skills for the Jahro debug console.
 - **Adopted:**
-  - Evals concept (behavioral test cases) → `evals/`.
+  - Evals concept (behavioral test cases) → `evals/` (removed 2026-10).
   - Migration skill (incremental conversion) → `context/Workflows.md` (contract `migrate`).
   - Troubleshooting decision-tree thinking → enriched `context/Workflows.md` (contract `investigate`).
   - Logging severity classification → `context/Conventions.md`.

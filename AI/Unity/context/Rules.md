@@ -9,7 +9,7 @@
 - After a code change that needs Editor/Play verification: numbered steps incl. fields to wire in the Inspector.
 
 ## Unity MCP — spend few tokens
-- ⛔ **Ảnh chụp/capture KHÔNG BAO GIỜ lưu trong project** (kể cả `Assets/Screenshots`, gốc project, thư mục Capture tự tạo): lưu thẳng vào `~/AGENTS/muse-bridge/.agent/shots/` (hoặc scratch/`/tmp`). Tool MCP chỉ lưu được trong project → chuyển ảnh ra ngay, xoá ảnh + `.meta` + thư mục nó vừa tạo. Hook `capture-guard` tự dọn nếu sót, nhưng không được dựa vào nó.
+- Ảnh chụp/capture: theo mục **Dọn rác** ở `AGENTS.md` gốc (không lưu trong project).
 - Compile check: `~/AGENTS/muse-bridge/bin/unity-errors --mark` → `refresh_unity` → `unity-errors` (one line). `read_console` only filtered to errors, small count, for runtime logs.
 - Prefer ONE `execute_code` / `batch_execute` that does the whole check and returns a short string over many small calls. Read serialized/runtime values this way, not by reading `.prefab`/`.unity` YAML.
 - Never dump whole hierarchies, scenes or component lists — query by name/path, return only the fields needed.
