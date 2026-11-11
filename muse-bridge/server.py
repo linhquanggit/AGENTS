@@ -603,31 +603,27 @@ def list_plans():
 def plan_prompt(pid):
     path = os.path.join(PLANS_DIR, pid + ".md")
     kind = parse_plan(pid)["kind"]
-    if kind != "unity":
-        return (
-            "Dùng skill muse-collab. Thực hiện plan trong file %s (plan id: %s). Project: thư mục hiện tại (loại: %s).\n"
+    unity = kind == "unity"
+    return "".join([
+        "Dùng skill muse-collab. Thực hiện plan trong file %s (plan id: %s). Project: thư mục hiện tại%s.\n" % (path, pid, "" if unity else " (loại: %s)" % kind),
+        "" if unity else (
             "PROJECT NÀY KHÔNG PHẢI UNITY: không dùng Unity Editor/Unity MCP/Play mode/knowledge Unity, không mở ~/wkspaces/WB. "
-            "Verify bằng công cụ của project (node/npm test, chạy server, mở trang bằng trình duyệt/Playwright).\n"
-            "1. Xem tổng quan (bản gọn: tiêu đề task + trạng thái): muse-ask --plan %s --show. Chỉ đọc đầy đủ 1 task khi làm nó: muse-ask --plan <plan id> --task <Tn> --show. Không dùng --full.\n"
-            "1b. TIẾT KIỆM TOKEN CLAUDE (ưu tiên số 1; Muse dư token): bạn là điều phối, giữ ngữ cảnh mỏng. Mỗi task giao cho MỘT subagent (Agent tool) với brief ngắn: plan id, task Tn, dùng skill muse-collab, đọc task bằng --task <Tn> --show, làm + verify đúng done_when + cập nhật --status, TRẢ VỀ ≤10 dòng (kết quả · file đổi · đã verify gì · còn vướng). Mặc định đẩy việc cho Muse (code, đọc/điều tra code, tài liệu, báo cáo, tự review); Claude chỉ làm việc Muse không làm được (Unity Editor/MCP, chạy/kiểm chứng trên máy, chuyển file). Không đọc lại file/log subagent đã đọc; tin tóm tắt, chỉ kiểm khi mâu thuẫn.\n"
+            "Verify bằng công cụ của project (node/npm test, chạy server, mở trang bằng trình duyệt/Playwright).\n"),
+        "1. Xem tổng quan (bản gọn: tiêu đề task + trạng thái): muse-ask --plan %s --show. Chỉ đọc đầy đủ 1 task khi làm nó: muse-ask --plan <plan id> --task <Tn> --show. Không dùng --full.\n" % pid,
+        "1b. TIẾT KIỆM TOKEN CLAUDE (ưu tiên số 1; Muse dư token): bạn là điều phối, giữ ngữ cảnh mỏng. Mỗi task giao cho MỘT subagent (Agent tool) với brief ngắn: plan id, task Tn, dùng skill muse-collab, đọc task bằng --task <Tn> --show, làm + verify đúng done_when + cập nhật --status, TRẢ VỀ ≤10 dòng (kết quả · file đổi · đã verify gì · còn vướng). Mặc định đẩy việc cho Muse (code, đọc/điều tra code, tài liệu, báo cáo, tự review); Claude chỉ làm việc Muse không làm được (Unity Editor/MCP, chạy/kiểm chứng trên máy, chuyển file). Không đọc lại file/log subagent đã đọc; tin tóm tắt, chỉ kiểm khi mâu thuẫn.\n",
+        (
+            "2. Làm các task chưa done theo thứ tự phụ thuộc. Tự quyết việc nào tự làm qua Unity MCP, việc nào nhờ Muse (muse-ask), việc nào nhờ Gemini (gemini-ask: đọc tài liệu/codebase dài, review, ý tưởng; thêm --edit nếu cần sửa file) — "
+            "owner trong plan chỉ là gợi ý. Khi giao Muse, đưa đủ ngữ cảnh từ plan vào task.\n"
+        ) if unity else (
             "2. Làm các task chưa done theo thứ tự phụ thuộc. Tự quyết việc nào tự làm, việc nào nhờ Muse (muse-ask), việc nào nhờ Gemini (gemini-ask) — "
-            "owner trong plan chỉ là gợi ý. Khi giao Muse, đưa đủ ngữ cảnh từ plan vào task. Trước khi đánh done phải tự chạy lại đúng done_when.\n"
+            "owner trong plan chỉ là gợi ý. Khi giao Muse, đưa đủ ngữ cảnh từ plan vào task. Trước khi đánh done phải tự chạy lại đúng done_when.\n"),
+        (
             "3. Mỗi task: bắt đầu → muse-ask --plan %s --task <Tn> --status doing \"...\"; xong và đã verify → --status done \"kết quả\"; "
-            "vướng → --status blocked \"lý do\".\n"
-            "%s%s"
-            "5. Kết thúc: báo ngắn task nào xong, Claude làm gì, Muse làm gì, còn gì chưa verify."
-        ) % (path, pid, kind, pid, pid, split_rule(pid), autonomy_rule(kind))
-    return (
-        "Dùng skill muse-collab. Thực hiện plan trong file %s (plan id: %s). Project: thư mục hiện tại.\n"
-        "1. Xem tổng quan (bản gọn: tiêu đề task + trạng thái): muse-ask --plan %s --show. Chỉ đọc đầy đủ 1 task khi làm nó: muse-ask --plan <plan id> --task <Tn> --show. Không dùng --full.\n"
-            "1b. TIẾT KIỆM TOKEN CLAUDE (ưu tiên số 1; Muse dư token): bạn là điều phối, giữ ngữ cảnh mỏng. Mỗi task giao cho MỘT subagent (Agent tool) với brief ngắn: plan id, task Tn, dùng skill muse-collab, đọc task bằng --task <Tn> --show, làm + verify đúng done_when + cập nhật --status, TRẢ VỀ ≤10 dòng (kết quả · file đổi · đã verify gì · còn vướng). Mặc định đẩy việc cho Muse (code, đọc/điều tra code, tài liệu, báo cáo, tự review); Claude chỉ làm việc Muse không làm được (Unity Editor/MCP, chạy/kiểm chứng trên máy, chuyển file). Không đọc lại file/log subagent đã đọc; tin tóm tắt, chỉ kiểm khi mâu thuẫn.\n"
-        "2. Làm các task chưa done theo thứ tự phụ thuộc. Tự quyết việc nào tự làm qua Unity MCP, việc nào nhờ Muse (muse-ask), việc nào nhờ Gemini (gemini-ask: đọc tài liệu/codebase dài, review, ý tưởng; thêm --edit nếu cần sửa file) — "
-        "owner trong plan chỉ là gợi ý. Khi giao Muse, đưa đủ ngữ cảnh từ plan vào task.\n"
-        "3. Mỗi task: bắt đầu → muse-ask --plan %s --task <Tn> --status doing \"...\"; xong và đã verify → --status done \"kết quả\"; "
-        "vướng → --status blocked \"lý do\".\n"
-        "%s%s"
-        "5. Kết thúc: báo ngắn task nào xong, Claude làm gì, Muse làm gì, còn gì chưa verify."
-    ) % (path, pid, pid, pid, split_rule(pid), autonomy_rule())
+            "vướng → --status blocked \"lý do\".\n") % pid,
+        split_rule(pid),
+        autonomy_rule(kind),
+        "5. Kết thúc: báo ngắn task nào xong, Claude làm gì, Muse làm gì, còn gì chưa verify.",
+    ])
 
 
 def split_rule(pid):
