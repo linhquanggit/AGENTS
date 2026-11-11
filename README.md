@@ -8,7 +8,7 @@ Install it once per machine and *every* agent session in *every* project auto-lo
 curl -fsSL https://raw.githubusercontent.com/linhquanggit/AGENTS/main/install.sh | bash
 ```
 
-That's it — one line installs the formula, wires `~/.claude`, and verifies. Open a new session in any project and you'll see the marker `[AI_RUNTIME_LOADED · global · <Profile>]` — the runtime is live. Re-run it anytime to upgrade.
+That's it — one line clones the runtime, wires `~/.claude`, and verifies. Open a new session in any project and you'll see the marker `[AI_RUNTIME_LOADED · global · <Profile>]` — the runtime is live. Re-run it anytime to update.
 
 **Windows (PowerShell, needs [git](https://git-scm.com/download/win)):**
 ```powershell
@@ -24,7 +24,7 @@ Coding agents forget your conventions, re-derive the same decisions, and behave 
 - 🎯 **Profile-based** — the right ruleset auto-selects per project (Unity vs. anything else). Add a profile per domain.
 - 🪶 **Token-efficient first** — one shared `AI/Core/Rules.md` + two small profile files load per session; skills are inline contracts; everything else is pulled in on demand.
 - 🧠 **Self-improving** — agents record durable lessons to `knowledge/learnings/` and read them before acting.
-- ✅ **Guardrailed & tested** — per-skill "DO NOT" lists.
+- ✅ **Guardrailed** — effort tiers (T0–T3) and approval classes decide when to plan, ask first, and verify.
 - 🌐 **Machine-wide** — one install wires `~/.claude` so every project routes through it automatically.
 
 ---
@@ -58,12 +58,12 @@ A **SessionStart hook** injects this directive into every new session, so the ag
 
 ## Profiles
 
-Each profile under `AI/<Profile>/` is a **self-contained runtime**: its own `AGENTS.md` + `context/` + `skills/` + `knowledge/`.
+Each profile under `AI/<Profile>/` has its own `AGENTS.md` + `context/` + `skills/` + `knowledge/`, on top of the shared `AI/Core/Rules.md`. Task types are short contracts in `context/Workflows.md`; only long procedures get a file in `skills/`.
 
-| Profile | When it's used | Skills |
+| Profile | When it's used | Workflows |
 |---|---|---|
-| **Common** | Language-agnostic default for any project | `investigate` · `brainstorm` · `feature` · `refactor` · `migrate` · `review` · `test` · `explain` · `optimize` · `learn` |
-| **Unity** | Unity C# projects (`Assets/` + `ProjectSettings/`) | `unity-investigate` · `unity-brainstorm` · `unity-feature` · `unity-refactor` · `unity-migrate` · `unity-review` · `unity-test` · `unity-explain` · `unity-optimize` · `unity-learn` · `unity-advisory` · `unity-perception` |
+| **Common** | Language-agnostic default for any project | `bug` · `brainstorm` · `feature` · `refactor` · `migrate` · `review` · `test` · `explain` · `optimize` · `learn` |
+| **Unity** | Unity C# projects (`Assets/` + `ProjectSettings/`) | the same ten, plus `advisory` · `perception` |
 
 > Add a sibling folder per new domain — each mirrors the same layout and plugs in automatically.
 
@@ -77,14 +77,16 @@ AGENTS/
 ├── CLAUDE.md            # Claude Code bootstrap (points at AGENTS.md)
 ├── GEMINI.md            # Gemini CLI bootstrap (points at AGENTS.md)
 ├── AI/
+│   ├── Core/Rules.md    # tiers, permissions, output shape — shared by every profile
 │   ├── Common/          # language-agnostic profile
 │   │   ├── context/     #   Rules.md (every task) · Conventions.md · Workflows.md (only when writing/reviewing code)
-│   │   ├── skills/      #   one procedure per task type
+│   │   ├── skills/      #   long procedures only (learn)
 │   │   └── knowledge/   #   deep reference + learnings/ (pulled in on demand)
-│   └── Unity/           # Unity profile — same layout
-├── bin/ai-runtime       # install / uninstall / status / update CLI
-├── packaging/           # Homebrew formula
-├── INSTALL.md           # full install guide (Homebrew, dev, maintainer)
+│   └── Unity/           # Unity profile — same layout (skills: learn, perception)
+├── bin/ai-runtime       # install / uninstall / status / update CLI (+ ai-runtime.ps1 for Windows)
+├── install.sh / .ps1    # one-line installers
+├── muse-bridge/         # Musude — local app that runs plans with Claude Code + Muse (see its README)
+├── INSTALL.md           # full install guide
 └── SOURCES.md           # repos studied to improve this runtime
 ```
 
@@ -97,11 +99,11 @@ Full guide in **[INSTALL.md](INSTALL.md)**. Quick reference:
 ```sh
 ai-runtime install      # wire ~/.claude: symlink + managed block + read scope + SessionStart hook
 ai-runtime status       # show what's wired
-ai-runtime update       # git pull (dev) — or: brew upgrade ai-runtime
+ai-runtime update       # git pull
 ai-runtime uninstall    # remove everything it added
 ```
 
-**Developers** (run from a checkout, no Homebrew):
+**From your own checkout:**
 
 ```sh
 git clone https://github.com/linhquanggit/AGENTS.git
@@ -116,7 +118,7 @@ The runtime gets smarter as you use it:
 
 - The `learn` / `unity-learn` skill captures a durable lesson whenever something non-obvious is discovered (always asks first).
 - Lessons land in `knowledge/learnings/`, indexed by `INDEX.md`.
-- Every task **reads** relevant learnings before acting and **writes** new ones after — so mistakes aren't repeated across sessions or projects.
+- Every task **greps** the learnings index before acting and **proposes** a new entry when something reusable turns up — so mistakes aren't repeated across sessions or projects.
 
 ---
 

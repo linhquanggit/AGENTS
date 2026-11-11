@@ -10,8 +10,8 @@ BEGIN="# >>> ai-runtime >>>"
 END="# <<< ai-runtime <<<"
 
 # Resolve the runtime content root:
-#  1. $AI_RUNTIME_HOME (set by the Homebrew wrapper), else
-#  2. the repo root relative to this script (dev / git checkout).
+#  1. $AI_RUNTIME_HOME (explicit override), else
+#  2. the repo root relative to this script (git checkout).
 resolve_home() {
   if [ -n "${AI_RUNTIME_HOME:-}" ]; then
     echo "$AI_RUNTIME_HOME"; return
@@ -196,7 +196,7 @@ cmd_update() {
   if [ -d "$HOME_DIR/.git" ]; then
     git -C "$HOME_DIR" pull --ff-only && echo "updated (git pull)"
   else
-    echo "installed via Homebrew — run: brew upgrade ai-runtime"
+    echo "no git checkout at $HOME_DIR — re-run install.sh to update"
   fi
 }
 

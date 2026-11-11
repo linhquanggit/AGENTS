@@ -2,69 +2,43 @@
 
 The AI Runtime installs once per machine and every agent session routes through it.
 
-## For users — one line
+## macOS / Linux — one line
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/linhquanggit/AGENTS/main/install.sh | bash
 ```
-This installs the Homebrew formula, wires `~/.claude` (symlink + managed block + read scope + SessionStart hook), and prints the resulting state. Re-run it anytime to upgrade to the latest and re-wire. Requires Homebrew (macOS/Linux); Windows is not supported yet.
+Requires `git`. This clones the runtime into `~/.local/share/ai-runtime` (override with `AI_RUNTIME_DIR`), wires `~/.claude` (symlink + managed block + read scope + SessionStart hook), and prints the resulting state. Re-run it anytime to update to the latest `main` and re-wire. If `~/.claude/ai-runtime` already points at a git checkout, that checkout is updated in place instead.
 
-### Or step-by-step via Homebrew
+Installed earlier through Homebrew? Re-run the line above — it switches `~/.claude/ai-runtime` to the git checkout — then `brew uninstall ai-runtime`.
 
-Install straight from the formula URL (no tap needed):
-```sh
-brew install https://raw.githubusercontent.com/linhquanggit/AGENTS/main/packaging/ai-runtime.rb
-ai-runtime install                          # wire ~/.claude (symlink + managed block + read scope + SessionStart hook)
-```
-
-Or, once a tap exists (nicer, supports `brew upgrade`):
-```sh
-brew install linhquanggit/tap/ai-runtime
-ai-runtime install
-```
-- `ai-runtime status` — show what's wired.
-- `ai-runtime uninstall` — remove the link + managed block.
-- `brew upgrade ai-runtime` — update the runtime for all projects at once.
-
-After `ai-runtime install`, open Claude Code in any project: it auto-loads `~/.claude/CLAUDE.md`, which routes through the runtime and selects a profile (Unity if `Assets/`+`ProjectSettings/`, else Common).
-
-## For Windows users — PowerShell (no Homebrew)
+## Windows — PowerShell
 
 One line (requires [git](https://git-scm.com/download/win)):
 ```powershell
 irm https://raw.githubusercontent.com/linhquanggit/AGENTS/main/install.ps1 | iex
 ```
-This clones the runtime into `%USERPROFILE%\.claude\ai-runtime` and wires `~/.claude` (managed block + read scope + SessionStart hook). Re-run anytime to upgrade (git pull).
+This clones the runtime into `%USERPROFILE%\.claude\ai-runtime` and wires `~/.claude` (managed block + read scope + SessionStart hook). Re-run anytime to update. The managed clone is hard-reset to `origin/main` on update — don't hand-edit it.
 
-Step-by-step from a checkout instead:
-```powershell
-git clone https://github.com/linhquanggit/AGENTS.git
-cd AGENTS
-powershell -ExecutionPolicy Bypass -File .\bin\ai-runtime.ps1 install   # junctions %USERPROFILE%\.claude\ai-runtime -> this checkout
-powershell -ExecutionPolicy Bypass -File .\bin\ai-runtime.ps1 status
-```
-Uses a **junction** (no admin needed), not a symlink. `update` = `git pull`; `uninstall` removes everything it added.
+## From your own checkout (any OS)
 
-## For developers — run from a git checkout (no Homebrew)
 ```sh
 git clone https://github.com/linhquanggit/AGENTS.git
 cd AGENTS
 ./bin/ai-runtime install      # links ~/.claude/ai-runtime -> this checkout
-./bin/ai-runtime update       # git pull
+./bin/ai-runtime update       # git pull --ff-only
+```
+Windows:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\bin\ai-runtime.ps1 install   # junction (no admin needed), not a symlink
+powershell -ExecutionPolicy Bypass -File .\bin\ai-runtime.ps1 status
 ```
 
-## For the maintainer — cut a release + publish the formula
-1. Tag and push a release:
-   ```sh
-   git tag v0.1.0 && git push origin v0.1.0
-   ```
-2. Get the tarball sha256:
-   ```sh
-   curl -sL https://github.com/linhquanggit/AGENTS/archive/refs/tags/v0.1.0.tar.gz | shasum -a 256
-   ```
-3. Create a tap repo named `homebrew-tap` (→ `github.com/linhquanggit/homebrew-tap`).
-   Copy `packaging/ai-runtime.rb` into it as `Formula/ai-runtime.rb`, then set the `url`
-   tag and paste the `sha256`.
-4. Users can now `brew install linhquanggit/tap/ai-runtime`.
+## Manage
 
-To release a new version: bump the tag, recompute the sha256, update the formula.
+- `ai-runtime status` — show what's wired.
+- `ai-runtime update` — pull the latest runtime for all projects at once.
+- `ai-runtime uninstall` — remove the link, managed block, read scope and hooks. The checkout itself is left in place; delete it by hand if you no longer want it.
+
+(`ai-runtime` here means `~/.claude/ai-runtime/bin/ai-runtime`, or `bin\ai-runtime.ps1` on Windows.)
+
+After install, open Claude Code in any project: it auto-loads `~/.claude/CLAUDE.md`, which routes through the runtime and selects a profile (Unity if `Assets/`+`ProjectSettings/`, else Common).
