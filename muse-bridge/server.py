@@ -29,10 +29,7 @@ DEFAULT_CONFIG = {
     "agent_dir": "",
     "poll_seconds": 30,
     "send_wait_seconds": 20,
-    "auto_mode": False,
-    "max_fix_attempts": 3,
     "claude_bin": "claude",
-    "claude_allowed_tools": ["Read", "Grep", "Glob", "Bash(git:*)", "mcp__UnityMCP"],
     # Plan chạy trong terminal của app: tool được tự cho phép (không hỏi) + chế độ quyền
     "plan_allowed_tools": ["Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "TodoWrite",
                            "Bash(muse-ask:*)", "Bash(gemini-ask:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)",
@@ -49,45 +46,9 @@ DEFAULT_CONFIG = {
     # Hàng đợi plan: plan đang chạy xong (mọi task done/blocked, terminal im queue_idle_seconds) → tự chạy plan kế
     "plan_queue": True,
     "queue_idle_seconds": 45,
-    "claude_timeout_seconds": 900,
     "claude_workdir": "~/wkspaces/WB",
     "trash_days": 3,
     "thread_per_plan": True,
-    "task_footer": (
-        "---\nProject: {project}\nSửa/tạo file TRỰC TIẾP trong project trên (không dán code vào reply).\n"
-        "Kiến thức: /Users/mobione/AGENTS/AI/Unity/knowledge/ (INDEX.md trước).\n"
-        "Xong reply ĐÚNG format dòng đầu: [DONE-{id}] <tóm tắt> | files: <đường dẫn>\n"
-        "Nếu vướng: [BLOCKED-{id}] <lý do>"
-    ),
-    "task_footer_generic": (
-        "---\nProject: {project}\nSửa/tạo file TRỰC TIẾP trong project trên (không dán code vào reply).\n"
-        "Project KHÔNG phải Unity: không dùng Unity Editor/Unity MCP/knowledge Unity. Kiểm chứng bằng công cụ của chính project (node/npm test, chạy app, mở trang).\n"
-        "Xong reply ĐÚNG format dòng đầu: [DONE-{id}] <tóm tắt> | files: <đường dẫn>\n"
-        "Nếu vướng: [BLOCKED-{id}] <lý do>"
-    ),
-    "review_prompt_generic": (
-        "Bạn là QA cho project ở thư mục hiện tại (KHÔNG phải Unity — không dùng Unity MCP).\n"
-        "Task {id}: {body}\n\n"
-        "Coding agent (Muse) báo xong: {summary}\nCommit: {sha}\n\n"
-        "Việc cần làm:\n"
-        "1. Xem thay đổi: git show --stat {sha} rồi git show {sha}.\n"
-        "2. Chạy kiểm tra của project: đọc package.json/README; chạy test (vd npm test), lint/build nếu có; chạy thử theo done_when.\n"
-        "3. Đối chiếu với yêu cầu task và done_when.\n"
-        "Không sửa code. Kết thúc bằng đúng 1 dòng: VERDICT: PASS hoặc VERDICT: FAIL.\n"
-        "Nếu FAIL, thêm sau đó một mục bắt đầu bằng 'BUG:' mô tả lỗi + log ngắn gọn để gửi cho coding agent."
-    ),
-    "review_prompt": (
-        "Bạn là QA cho Unity project ở thư mục hiện tại.\n"
-        "Task {id}: {body}\n\n"
-        "Coding agent (Muse) báo xong: {summary}\nCommit: {sha}\n\n"
-        "Việc cần làm:\n"
-        "1. Xem thay đổi: git show --stat {sha} rồi git show {sha}.\n"
-        "2. Dùng Unity MCP: refresh_unity, đợi compile xong, read_console lấy lỗi/cảnh báo.\n"
-        "3. Nếu project có test liên quan thì run_tests (EditMode).\n"
-        "4. Đối chiếu với yêu cầu task.\n"
-        "Không sửa code. Kết thúc bằng đúng 1 dòng: VERDICT: PASS hoặc VERDICT: FAIL.\n"
-        "Nếu FAIL, thêm sau đó một mục bắt đầu bằng 'BUG:' mô tả lỗi + log ngắn gọn để gửi cho coding agent."
-    ),
 }
 
 LOCK = threading.RLock()
@@ -96,10 +57,6 @@ STATE = {"tasks": {}, "next_num": 1, "last_seq": 0}
 RUNTIME = {"messages": [], "poll_ok": None, "poll_error": "", "poll_at": 0,
            "status": None, "status_error": "", "jobs": {}}
 WAKE = threading.Event()
-
-TAG_RE = re.compile(r"(?m)^\s*\[(DONE|BLOCKED)-([A-Za-z0-9_.-]+)\]\s*(.*)", re.S)
-SHA_RE = re.compile(r"commit\s+([0-9a-f]{7,40})", re.I)
-ACTIVE = ("sent", "bug_sent")
 
 
 # ---------------------------------------------------------------- utils
@@ -146,17 +103,6 @@ def agent_dir():
     return os.path.join(HERE, ".agent")
 
 
-def repo():
-    return os.path.expanduser(CFG.get("repo_path") or "")
-
-
-def write_file(rel, text):
-    path = os.path.join(agent_dir(), rel)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-
-
 def save_state():
     os.makedirs(agent_dir(), exist_ok=True)
     tmp = os.path.join(agent_dir(), "state.json.tmp")
@@ -180,10 +126,6 @@ def log_event(task_id, kind, text, **extra):
     os.makedirs(agent_dir(), exist_ok=True)
     with open(os.path.join(agent_dir(), "events.jsonl"), "a", encoding="utf-8") as fh:
         fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
-    t = STATE["tasks"].get(task_id)
-    if t is not None:
-        t.setdefault("timeline", []).append(ev)
-        t["updated"] = ev["at"]
 
 
 def run(argv, cwd=None, timeout=120):
@@ -299,138 +241,9 @@ def poll_once():
         with LOCK:
             RUNTIME["messages"] = msgs
             RUNTIME["poll_ok"], RUNTIME["poll_error"], RUNTIME["poll_at"] = True, "", time.time()
-            for m in msgs:
-                seq = m.get("seq") or 0
-                if seq <= STATE.get("last_seq", 0):
-                    continue
-                STATE["last_seq"] = seq
-                if "user" in str(m.get("role") or "").lower():
-                    continue
-                handle_reply(m)
-            relay_inbox(msgs)
-            save_state()
     except Exception as e:  # noqa: BLE001
         with LOCK:
             RUNTIME["poll_ok"], RUNTIME["poll_error"], RUNTIME["poll_at"] = False, str(e), time.time()
-
-
-def handle_reply(m):
-    text = m.get("text") or ""
-    for kind, tid, rest in TAG_RE.findall(text):
-        key = tid if tid.upper().startswith("TASK-") else "TASK-" + tid
-        t = STATE["tasks"].get(key)
-        if t is None:
-            continue
-        rest = rest.strip()
-        if kind == "DONE":
-            sha = SHA_RE.search(rest)
-            t["status"] = "done"
-            t["summary"] = rest.split("\n")[0][:500]
-            t["sha"] = sha.group(1) if sha else ""
-            log_event(key, "done", rest[:2000], sha=t["sha"])
-            n = len([e for e in t["timeline"] if e["kind"] == "done"])
-            write_file("results/%s-%d.md" % (key, n), "# %s — DONE #%d\n\n%s\n\n%s\n" % (key, n, now(), rest))
-            if CFG.get("auto_mode"):
-                start_job(key, "pull_review")
-        else:
-            t["status"] = "blocked"
-            t["blocked_reason"] = rest[:2000]
-            log_event(key, "blocked", rest[:2000])
-            write_file("results/%s.md" % key, "# %s — BLOCKED\n\n%s\n\n%s\n" % (key, now(), rest))
-
-
-# ---------------------------------------------------------------- relay (Cowork ↔ Muse qua file)
-RELAY_TAG = re.compile(r"\[(DONE|BLOCKED|ASK-CLAUDE)-([A-Za-z0-9_.-]+)\]")
-RELAY_FOOTER = (
-    "---\n(Tin từ Claude — đồng nghiệp điều phối, không phải Linh.)\n"
-    "Project: {project} — sửa/tạo file TRỰC TIẾP trong đó. Kiến thức: /Users/mobione/AGENTS/AI/Unity/knowledge/.\n"
-    "Reply dòng đầu ĐÚNG 1 trong các format:\n"
-    "[DONE-{id}] <tóm tắt> | files: <đường dẫn>\n"
-    "[BLOCKED-{id}] <lý do / cần gì>\n"
-    "[ASK-CLAUDE-{id}] <việc cần Claude làm trong Unity trước>"
-)
-RELAY_FOOTER_GENERIC = (
-    "---\n(Tin từ Claude — đồng nghiệp điều phối, không phải Linh.)\n"
-    "Project: {project} — sửa/tạo file TRỰC TIẾP trong đó. Project KHÔNG phải Unity: không dùng Unity Editor/knowledge Unity.\n"
-    "Reply dòng đầu ĐÚNG 1 trong các format:\n"
-    "[DONE-{id}] <tóm tắt> | files: <đường dẫn>\n"
-    "[BLOCKED-{id}] <lý do / cần gì>\n"
-    "[ASK-CLAUDE-{id}] <việc cần Claude làm trước>"
-)
-PREFIX = {"task": "TASK", "bug": "BUG", "reply": "CLAUDE"}
-
-
-def relay_dirs():
-    base = agent_dir()
-    out, inbox = os.path.join(base, "outbox"), os.path.join(base, "inbox")
-    for d in (out, os.path.join(out, "sent"), os.path.join(out, "failed"), inbox):
-        os.makedirs(d, exist_ok=True)
-    return out, inbox
-
-
-def relay_outbox():
-    out, _ = relay_dirs()
-    for name in sorted(os.listdir(out)):
-        if not name.endswith(".json"):
-            continue
-        path = os.path.join(out, name)
-        try:
-            with open(path, encoding="utf-8") as fh:
-                job = json.load(fh)
-            rid, kind, text = job["id"], job.get("kind", "task"), job["text"].strip()
-            if kind == "raw":
-                msg = text
-            else:
-                msg = "[%s-%s] %s\n\n%s" % (PREFIX.get(kind, "TASK"), rid, text, (RELAY_FOOTER if is_unity(job.get("project") or default_project()) else RELAY_FOOTER_GENERIC).replace("{id}", rid).replace("{project}", job.get("project") or default_project()))
-            muse_send(msg)
-            RUNTIME["relay_at"] = time.time()
-            with LOCK:
-                STATE.setdefault("relay_ids", [])
-                if rid not in STATE["relay_ids"]:
-                    STATE["relay_ids"].append(rid)
-                log_event(rid, "claude_" + kind, text, by="claude", via="cowork")
-                save_state()
-            os.replace(path, os.path.join(out, "sent", "%s-%d.json" % (name[:-5], int(time.time()))))
-            WAKE.set()
-        except Exception as e:  # noqa: BLE001
-            with LOCK:
-                log_event("-", "error", "relay %s: %s" % (name, e))
-                save_state()
-            os.replace(path, os.path.join(out, "failed", name))
-
-
-def relay_inbox(msgs):
-    _, inbox = relay_dirs()
-    with open(os.path.join(agent_dir(), "thread.json"), "w", encoding="utf-8") as fh:
-        json.dump(msgs[-30:], fh, ensure_ascii=False, indent=1)
-    ids = set(STATE.get("relay_ids", []))
-    for m in msgs:
-        if "user" in str(m.get("role") or "").lower():
-            continue
-        text = m.get("text") or ""
-        for kind, rid in RELAY_TAG.findall(text):
-            if rid not in ids:
-                continue
-            seq = m.get("seq") or 0
-            path = os.path.join(inbox, "%s-%s.json" % (rid, seq))
-            if os.path.exists(path):
-                continue
-            status = {"DONE": "DONE", "BLOCKED": "BLOCKED", "ASK-CLAUDE": "ASK_CLAUDE"}[kind]
-            sha = SHA_RE.search(text)
-            with open(path, "w", encoding="utf-8") as fh:
-                json.dump({"id": rid, "status": status, "seq": seq, "commit": sha.group(1) if sha else "",
-                           "text": text, "at": now()}, fh, ensure_ascii=False, indent=1)
-            log_event(rid, "muse_" + status.lower(), text, seq=seq)
-            break
-
-
-def relay_loop():
-    while True:
-        try:
-            relay_outbox()
-        except Exception:  # noqa: BLE001
-            pass
-        time.sleep(3)
 
 
 def poller():
@@ -438,183 +251,18 @@ def poller():
         need = bool(CFG.get("thread_id"))
         if need:
             poll_once()
-        with LOCK:
-            active = any(t.get("status") in ACTIVE for t in STATE["tasks"].values())
-            recent = time.time() - RUNTIME.get("relay_at", 0) < 3600
-        if recent:
-            wait = 10
-        else:
-            wait = CFG.get("poll_seconds", 30) if active else max(120, CFG.get("poll_seconds", 30))
-        WAKE.wait(wait)
+        WAKE.wait(max(120, CFG.get("poll_seconds", 30)))
         WAKE.clear()
 
 
-def bg(fn, *args, task_id="-"):
+def bg(fn, *args):
     def work():
         try:
             fn(*args)
         except Exception as e:  # noqa: BLE001
             with LOCK:
-                t = STATE["tasks"].get(task_id)
-                if t is not None and t.get("status") == "sending":
-                    t["status"] = "send_error"
-                log_event(task_id, "error", str(e))
-                save_state()
+                log_event("-", "error", str(e))
     threading.Thread(target=work, daemon=True).start()
-
-
-# ---------------------------------------------------------------- tasks
-def create_task(title, body, send=True):
-    with LOCK:
-        num = STATE["next_num"]
-        STATE["next_num"] = num + 1
-        tid = "TASK-%03d" % num
-        STATE["tasks"][tid] = {"id": tid, "title": title.strip() or body.strip()[:60],
-                               "body": body.strip(), "status": "draft", "attempts": 0,
-                               "created": now(), "updated": now(), "timeline": []}
-        write_file("tasks/%s.md" % tid, "# %s — %s\n\n%s\n\n%s\n" % (tid, title, now(), body))
-        log_event(tid, "created", title or body[:80])
-        save_state()
-    if send:
-        with LOCK:
-            STATE["tasks"][tid]["status"] = "sending"
-            save_state()
-        bg(send_task, tid, task_id=tid)
-    return tid
-
-
-def send_task(tid):
-    with LOCK:
-        t = STATE["tasks"][tid]
-        t["status"] = "sending"
-        short = tid.split("-", 1)[1]
-        fkey = "task_footer" if is_unity(default_project()) else "task_footer_generic"
-        footer = CFG.get(fkey, "").replace("{id}", short).replace("{project}", default_project())
-        msg = "[%s] %s\n\n%s" % (tid, t["body"], footer)
-    muse_send(msg)
-    with LOCK:
-        t["status"] = "sent"
-        log_event(tid, "sent", "Đã gửi task cho Muse")
-        save_state()
-    WAKE.set()
-
-
-def send_bug(tid, text):
-    with LOCK:
-        t = STATE["tasks"][tid]
-        t["status"] = "sending"
-        t["attempts"] = t.get("attempts", 0) + 1
-        short = tid.split("-", 1)[1]
-        msg = ("[BUG-%s] (lần fix %d)\n%s\n\n---\nSửa xong reply: [DONE-%s] <tóm tắt> | commit <sha>"
-               % (short, t["attempts"], text.strip(), short))
-    muse_send(msg)
-    with LOCK:
-        t["status"] = "bug_sent"
-        write_file("bugs/BUG-%s-%d.md" % (short, t["attempts"]), "# BUG-%s (lần %d)\n\n%s\n\n%s\n"
-                   % (short, t["attempts"], now(), text))
-        log_event(tid, "bug_sent", text.strip()[:2000], attempt=t["attempts"])
-        save_state()
-    WAKE.set()
-
-
-def git_pull():
-    if not repo():
-        raise RuntimeError("chưa cấu hình repo_path")
-    code, out, err = run(["git", "-C", repo(), "pull", "--ff-only"], timeout=120)
-    if code != 0:
-        raise RuntimeError((err or out).strip()[:1500])
-    return out.strip()
-
-
-def claude_review(tid):
-    with LOCK:
-        t = dict(STATE["tasks"][tid])
-        t["status_before"] = t["status"]
-        STATE["tasks"][tid]["status"] = "reviewing"
-        save_state()
-    rkey = "review_prompt" if is_unity(repo() or default_project()) else "review_prompt_generic"
-    prompt = (CFG[rkey].replace("{id}", tid).replace("{body}", t.get("body", ""))
-              .replace("{summary}", t.get("summary", "")).replace("{sha}", t.get("sha") or "HEAD"))
-    argv = [os.path.expanduser(CFG["claude_bin"]), "-p", prompt, "--output-format", "json"]
-    tools = CFG.get("claude_allowed_tools") or []
-    if tools:
-        argv += ["--allowedTools"] + list(tools)
-    code, out, err = run(argv, cwd=repo() or None, timeout=int(CFG.get("claude_timeout_seconds", 900)))
-    result = out
-    try:
-        result = json.loads(out).get("result", out)
-    except (json.JSONDecodeError, AttributeError):
-        pass
-    if code != 0 and not result.strip():
-        result = "Lỗi chạy claude (exit %s): %s" % (code, err.strip()[:1500])
-    verdict_m = re.findall(r"VERDICT:\s*(PASS|FAIL)", result or "", re.I)
-    verdict = verdict_m[-1].upper() if verdict_m else "UNKNOWN"
-    bug_m = re.search(r"BUG:\s*(.*)", result or "", re.S)
-    bug_text = bug_m.group(1).strip() if bug_m else ""
-    n = len([e for e in t.get("timeline", []) if e["kind"] == "review"]) + 1
-    write_file("reviews/%s-%d.md" % (tid, n), "# Review %s #%d — %s\n\n%s\n\n%s\n" % (tid, n, verdict, now(), result))
-    with LOCK:
-        tt = STATE["tasks"][tid]
-        tt["last_review"] = result
-        tt["verdict"] = verdict
-        tt["bug_draft"] = bug_text if verdict == "FAIL" else ""
-        tt["status"] = {"PASS": "pass", "FAIL": "fail"}.get(verdict, "review_unknown")
-        log_event(tid, "review", "VERDICT: " + verdict, verdict=verdict)
-        save_state()
-        auto = CFG.get("auto_mode")
-        attempts = tt.get("attempts", 0)
-        max_fix = int(CFG.get("max_fix_attempts", 3))
-    if auto and verdict == "FAIL":
-        if attempts < max_fix:
-            send_bug(tid, bug_text or result[-3000:])
-        else:
-            with LOCK:
-                STATE["tasks"][tid]["status"] = "needs_human"
-                log_event(tid, "needs_human", "Đã fix %d lần vẫn FAIL — cần Linh xem" % attempts)
-                save_state()
-
-
-def start_job(tid, kind):
-    def work():
-        try:
-            if kind in ("pull", "pull_review"):
-                out = git_pull()
-                with LOCK:
-                    log_event(tid, "git_pull", out or "Already up to date.")
-                    save_state()
-            if kind in ("review", "pull_review"):
-                claude_review(tid)
-        except Exception as e:  # noqa: BLE001
-            with LOCK:
-                if STATE["tasks"].get(tid, {}).get("status") == "reviewing":
-                    STATE["tasks"][tid]["status"] = "done"
-                log_event(tid, "error", "%s: %s" % (kind, e))
-                save_state()
-        finally:
-            with LOCK:
-                RUNTIME["jobs"].pop(tid, None)
-    with LOCK:
-        if tid in RUNTIME["jobs"]:
-            raise RuntimeError("task này đang chạy job khác")
-        RUNTIME["jobs"][tid] = kind
-    threading.Thread(target=work, daemon=True).start()
-
-
-def git_show(sha):
-    if not repo():
-        return "chưa cấu hình repo_path"
-    if not re.fullmatch(r"[0-9a-fA-F]{4,40}|HEAD", sha or ""):
-        return "sha không hợp lệ"
-    code, out, err = run(["git", "-C", repo(), "show", "--stat", "--patch", "--no-color", sha], timeout=30)
-    text = out if code == 0 else err
-    return text[:200000]
-
-
-def git_log():
-    if not repo():
-        return ""
-    code, out, err = run(["git", "-C", repo(), "log", "--oneline", "-n", "25", "--no-color"], timeout=20)
-    return out if code == 0 else err
 
 
 # ---------------------------------------------------------------- embedded terminal (pty)
@@ -831,7 +479,6 @@ def parse_plan(pid):
             "term": {"id": last["id"], "alive": last["alive"], "need": bool(last.get("need")),
                      "idle": int(time.time() - last.get("last_out", time.time())),
                      "prompt": term_prompt(last)} if last else None}
-
 
 
 # ---------- Claude plan usage (5h / tuần) — đọc OAuth token của Claude Code trong Keychain
@@ -1296,7 +943,7 @@ def trash_restore(tid):
     d = os.path.join(TRASH_DIR, tid)
     m = json.load(open(os.path.join(d, "meta.json"), encoding="utf-8"))
     kind = m["kind"]
-    if kind in ("plan", "legacy"):
+    if kind == "plan":
         os.makedirs(PLANS_DIR, exist_ok=True)
         for name in os.listdir(os.path.join(d, "files")):
             dest = os.path.join(PLANS_DIR, name)
@@ -1318,40 +965,10 @@ def trash_restore(tid):
             st = json.load(open(spath, encoding="utf-8")) if os.path.exists(spath) else {}
             st[m["task_id"]] = m["status"]
             json.dump(st, open(spath, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    elif kind == "task":
-        with LOCK:
-            if m["task"]["id"] in STATE["tasks"]:
-                raise RuntimeError("đã có task " + m["task"]["id"])
-            STATE["tasks"][m["task"]["id"]] = m["task"]
-            save_state()
     shutil.rmtree(d, ignore_errors=True)
     with LOCK:
         log_event("-", "restored", "Khôi phục: " + m.get("title", tid), by="app")
         save_state()
-
-
-def migrate_old_archives():
-    adir = os.path.join(PLANS_DIR, "_archive")
-    if os.path.isdir(adir):
-        for name in os.listdir(adir):
-            src = os.path.join(adir, name)
-            files = [os.path.join(src, f) for f in os.listdir(src)] if os.path.isdir(src) else [src]
-            tid = trash_put("legacy", "Bản lưu cũ: " + name, {})
-            mp = os.path.join(TRASH_DIR, tid, "meta.json")
-            m = json.load(open(mp, encoding="utf-8"))
-            m["deleted_at"] = os.path.getmtime(src)
-            json.dump(m, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-            for f in files:
-                os.replace(f, os.path.join(TRASH_DIR, tid, "files", os.path.basename(f)))
-            if os.path.isdir(src):
-                shutil.rmtree(src, ignore_errors=True)
-        shutil.rmtree(adir, ignore_errors=True)
-    with LOCK:
-        old = STATE.pop("deleted_tasks", None)
-        if old:
-            for t in old.values():
-                trash_put("task", "%s — %s" % (t["id"], t.get("title", "")), {"task": t})
-            save_state()
 
 
 def idle_watch_loop():
@@ -1573,8 +1190,6 @@ class Handler(BaseHTTPRequestHandler):
                 cfg = {k: CFG[k] for k in CFG}
                 return self._send(200, {"config": cfg, "state": STATE, "agent_dir": agent_dir(),
                                         "runtime": {k: RUNTIME[k] for k in RUNTIME}})
-        if u.path == "/api/git/show":
-            return self._send(200, {"text": git_show((q.get("sha") or [""])[0])})
         if u.path in ("/office3d", "/office3d/"):
             # Toggle sang 3D: /office3d/ mo trang 3D (giao dien cu van la /).
             fp = os.path.join(HERE, "office3d", "index.html")
@@ -1656,8 +1271,6 @@ class Handler(BaseHTTPRequestHandler):
                     except json.JSONDecodeError:
                         pass
             return self._send(200, {"events": rows[::-1]})
-        if u.path == "/api/git/log":
-            return self._send(200, {"text": git_log()})
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -1680,22 +1293,11 @@ class Handler(BaseHTTPRequestHandler):
                 sid = new_session(b.get("title") or ("Bridge · " + datetime.now().strftime("%d/%m %H:%M")))
                 with LOCK:
                     CFG["thread_id"] = sid
-                    STATE["last_seq"] = 0
                     save_config()
                     log_event("-", "thread_new", "Tạo chat chính mới", by="app", thread=sid)
                     save_state()
                 WAKE.set()
                 return self._send(200, {"thread_id": sid})
-            if p == "/api/session/start":
-                res = muse(["session-start", "--title", b.get("title") or "Unity collab"], timeout=60)
-                sid = find_key(res, "session_id") or find_key(res, "id")
-                if not sid:
-                    raise RuntimeError("không đọc được session_id: " + json.dumps(res)[:400])
-                with LOCK:
-                    CFG["thread_id"] = sid
-                    save_config()
-                WAKE.set()
-                return self._send(200, {"thread_id": sid, "raw": res})
             if p == "/api/cookie":
                 files = set_hatch_cookie(b.get("value", ""))
                 try:
@@ -1731,9 +1333,6 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/poll":
                 poll_once()
                 return self._send(200, {"ok": True})
-            if p == "/api/task":
-                tid = create_task(b.get("title", ""), b.get("body", ""), send=b.get("send", True))
-                return self._send(200, {"id": tid})
             m = re.fullmatch(r"/api/trash/([A-Za-z0-9_.-]+)/(restore|purge)", p)
             if m:
                 if m.group(2) == "restore":
@@ -1755,8 +1354,6 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 delete_plan_task(m.group(1), m.group(2))
                 return self._send(200, {"ok": True})
-            if p == "/api/queue":
-                return self._send(200, {"queue": queue_set(b.get("plans") or [])})
             m = re.fullmatch(r"/api/plan/([A-Za-z0-9_.-]+)/queue", p)
             if m:
                 q = [x for x in queue_get() if x != m.group(1)]
@@ -1821,51 +1418,22 @@ class Handler(BaseHTTPRequestHandler):
                 os.makedirs(PLANS_DIR, exist_ok=True)
                 run(["open", PLANS_DIR], timeout=10)
                 return self._send(200, {"ok": True})
-            m = re.fullmatch(r"/api/task/(TASK-\d+)/(\w+)", p)
-            if m:
-                tid, action = m.groups()
-                if tid not in STATE["tasks"]:
-                    return self._send(404, {"error": "không có task"})
-                if action == "send":
-                    bg(send_task, tid, task_id=tid)
-                elif action == "bug":
-                    bg(send_bug, tid, b.get("text", ""), task_id=tid)
-                elif action in ("pull", "review", "pull_review"):
-                    start_job(tid, action)
-                elif action == "set_status":
-                    with LOCK:
-                        STATE["tasks"][tid]["status"] = b.get("status", "pass")
-                        log_event(tid, "manual", "Linh đặt trạng thái: " + b.get("status", ""))
-                        save_state()
-                elif action == "delete":
-                    with LOCK:
-                        t = STATE["tasks"].pop(tid)
-                        trash_put("task", "%s — %s" % (tid, t.get("title", "")), {"task": t})
-                        log_event(tid, "task_deleted", "Đã chuyển task vào thùng rác", by="app")
-                        save_state()
-                elif action == "note":
-                    with LOCK:
-                        log_event(tid, "note", b.get("text", ""))
-                        save_state()
-                else:
-                    return self._send(400, {"error": "action lạ"})
-                return self._send(200, {"ok": True})
             return self._send(404, {"error": "not found"})
         except Exception as e:  # noqa: BLE001
             return self._send(500, {"error": str(e)})
 
 
-def main():
+def start_background():
     load_config()
     if not os.path.exists(CONFIG_PATH):
         save_config()
     load_state()
-    threading.Thread(target=poller, daemon=True).start()
-    threading.Thread(target=relay_loop, daemon=True).start()
-    migrate_old_archives()
-    threading.Thread(target=trash_loop, daemon=True).start()
-    threading.Thread(target=idle_watch_loop, daemon=True).start()
-    threading.Thread(target=queue_loop, daemon=True).start()
+    for loop in (poller, trash_loop, idle_watch_loop, queue_loop):
+        threading.Thread(target=loop, daemon=True).start()
+
+
+def main():
+    start_background()
     port = int(CFG.get("port", 8765))
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print("Musude: http://127.0.0.1:%d  (Ctrl+C để dừng)" % port)

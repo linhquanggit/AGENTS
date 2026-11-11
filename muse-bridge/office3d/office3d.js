@@ -315,12 +315,6 @@
       if (pct != null) { x.fillStyle = c; rr(x, 28, h - 70, Math.max(30, (w - 56) * pct / 100), 30, 15); x.fill(); }
     };
   }
-  function drawAuto(x, w, h) {
-    dark(x, w, h); title(x, 'AUTO', w); var on = !!(STATE.config || {}).auto_mode;
-    x.fillStyle = on ? '#1f6b4a' : '#2a3042'; rr(x, 28, 76, 150, 76, 38); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(on ? 140 : 66, 114, 30, 0, 7); x.fill();
-    dot(x, w - 70, 114, 20, on ? '#3ecf8e' : '#5b6275'); x.fillStyle = '#fff'; x.font = '800 40px ' + FONT; x.textAlign = 'right'; x.fillText(on ? 'BẬT' : 'TẮT', w - 105, 128); x.textAlign = 'left';
-    x.fillStyle = '#8d97ad'; x.font = '600 22px ' + FONT; x.fillText('DONE → pull → review', 28, h - 24);
-  }
   function wrapText(x, text, mx, y, maxW, lh, maxLines) {
     var words = String(text).split(/\s+/), line = '', n = 0;
     for (var i = 0; i < words.length; i++) {
@@ -417,7 +411,6 @@
     var by = 3.9, bz = -hd + 0.12, bx0 = 8.2;   /* dãy màn hình trạng thái treo ở tường sau phòng PM · Claude, bảng chat Muse ở phòng nghỉ */
     boards.mcli = panel(world, 3.2, 1.68, bx0, by, bz, 0, drawMcli, 640); boards.poll = panel(world, 3.2, 1.68, bx0 + 3.5, by, bz, 0, drawPoll, 640);
     boards.u5 = panel(world, 3.2, 1.68, bx0 + 7.0, by, bz, 0, drawGauge('5 GIỜ', 'five_hour'), 640); boards.u7 = panel(world, 3.2, 1.68, bx0 + 10.5, by, bz, 0, drawGauge('TUẦN', 'seven_day'), 640);
-    boards.auto = panel(world, 3.2, 1.68, bx0 + 14.0, by, bz, 0, drawAuto, 640);
     boards.chat = panel(world, 4.6, 2.21, -5.65, 3.5, bz, 0, drawChat, 800);
 
     // tường phải: cửa sổ, kệ sách, máy pha cà phê, tủ server (PING), thùng rác

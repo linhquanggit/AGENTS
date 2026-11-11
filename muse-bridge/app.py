@@ -12,7 +12,7 @@ import server  # noqa: E402
 
 def set_dock_icon():
     from AppKit import NSApplication, NSImage
-    icon = os.path.join(HERE, "assets", "Musude.icns")
+    icon = os.path.join(HERE, "Musude.app", "Contents", "Resources", "Musude.icns")
     if os.path.exists(icon):
         NSApplication.sharedApplication().setApplicationIconImage_(NSImage.alloc().initWithContentsOfFile_(icon))
 
@@ -20,15 +20,7 @@ def set_dock_icon():
 def main():
     import webview
 
-    server.load_config()
-    if not os.path.exists(server.CONFIG_PATH):
-        server.save_config()
-    server.load_state()
-    threading.Thread(target=server.poller, daemon=True).start()
-    threading.Thread(target=server.relay_loop, daemon=True).start()
-    server.migrate_old_archives()
-    threading.Thread(target=server.trash_loop, daemon=True).start()
-    threading.Thread(target=server.idle_watch_loop, daemon=True).start()
+    server.start_background()
     srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = "http://127.0.0.1:%d" % srv.server_address[1]
