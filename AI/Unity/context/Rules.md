@@ -9,6 +9,7 @@
 - After a code change that needs Editor/Play verification: numbered steps incl. fields to wire in the Inspector.
 
 ## Unity MCP — spend few tokens
+- **Chọn công cụ theo việc, cái nào làm tốt hơn thì dùng.** `unityMCP`: việc có dữ liệu/API trong Editor (Console, scene, component, asset, Play, menu, test, chụp Game/Scene view). `peekaboo`: việc cần nhìn hoặc bấm giao diện thật (hộp thoại, Unity Hub, cửa sổ/Inspector tuỳ biến, kiểm layout Editor, thao tác unityMCP không có); chụp đúng cửa sổ cần xem. Được kết hợp cả hai trong một task.
 - Ảnh chụp/capture: theo mục **Dọn rác** ở `AGENTS.md` gốc (không lưu trong project).
 - Compile check: `~/AGENTS/muse-bridge/bin/unity-errors --mark` → `refresh_unity` → `unity-errors` (one line). `read_console` only filtered to errors, small count, for runtime logs.
 - Prefer ONE `execute_code` / `batch_execute` that does the whole check and returns a short string over many small calls. Read serialized/runtime values this way, not by reading `.prefab`/`.unity` YAML.
